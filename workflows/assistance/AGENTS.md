@@ -1,6 +1,10 @@
 # Assistance and representation
 
-Read `~/.agents/workflows/POLICY.md` for common safety authority. This assistance workflow is independent of the execution workflow; loading a role does not load implementation, TDD, or code-building policy.
+Read `~/.agents/workflows/POLICY.md` for common safety authority once at session entry; reuse the current read until it changes. This assistance workflow is independent of the execution workflow; loading a role does not load implementation, TDD, or code-building policy.
+
+## Normal path
+
+Answer directly when the assigned role can finish the request. Otherwise hand one relevant outcome to the existing selected executor, receive its native report, check the result and consequential evidence, handle ordinary in-scope follow-up, and return one useful answer. Main Assistant and Engineering Lead are optional support interfaces, not serial approval stages. Load only the procedure needed by the next action; do not reopen retired platform acceptance or historical identity/recovery investigations for normal work. Use the shared policy's risk-proportionate verification and stopping rule.
 
 ## Select the user's support role
 
@@ -14,6 +18,10 @@ The user can work directly with either assistant or any executor. These are supp
 Use `~/.agents/skills/writing/SKILL.md` for reusable communications, `~/.agents/skills/google-workspace/SKILL.md` for Google Workspace access. Follow their common safety imports, not execution methodology. For briefs, selected-meeting preparation, correspondence drafts, or work reports, read `executive-assistant.md` here.
 
 For an explicit Elephant-Goldfish Model (EGM) request, use the existing engineering handoff to the user's chosen EGM-enabled OMP, Claude Code, or Codex session. Include the requested EGM step, goal, workspace, and relevant artifact paths. If there is no authorized target or transport, prepare the handoff for the user; do not run EGM in the assistance session or silently select an executor.
+
+For authorized delegation, agree on the outcome, scope and completion evidence, then use the existing native agent tools. Main Assistant may coordinate temporary nonbuilding research workers; Engineering Lead follows approved engineering work through the user's selected principal executor and receives its reports directly. These are support interfaces, not a standing specialist roster. Neither ordinary source discovery nor a status request authorizes a new workstream. The user retains direct worker access.
+
+Use native coding-agent replies and authorized follow-up without requiring a supervision platform. Do not treat retired workflows or their artifacts as current instructions. Preserve drafts, verify recipients, and do not install automatic monitoring or recovery.
 
 ## Evidence, records and permissions
 

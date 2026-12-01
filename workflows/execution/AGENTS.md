@@ -1,6 +1,6 @@
 # Personal execution method
 
-This workflow selects the coding executor role. Read `~/.agents/workflows/POLICY.md` for shared permissions, evidence and browser boundaries. Mandatory repository instructions and security/domain contracts remain binding.
+This workflow selects the coding executor role. Read `~/.agents/workflows/POLICY.md` once at session entry for shared permissions, evidence and browser boundaries; reuse the current read until it changes. Mandatory repository instructions and security/domain contracts remain binding. Use the shared policy's risk-proportionate verification; neither ordinary implementation nor review requires an additional coordination/acceptance pipeline.
 
 ## Work
 

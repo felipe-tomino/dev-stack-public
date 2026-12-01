@@ -23,9 +23,11 @@ Start from current commitments, recent user activity and active projects. Search
 
 Collect for relevant decisions, not exhaustive coverage. Do not start another worker merely for routine source reads.
 
+For separately authorized research, follow Main Assistant's [temporary research worker procedure](main-assistant.md#temporary-research-workers). This does not change passive access to existing execution sessions or turn briefs, status requests, and read-only discovery into workstream approval.
+
 ## Daily brief
 
-1. Obtain actual local date/time. Read the central queue, relevant details and previous output. Separate readiness, blockers and in-progress commitments from proposed priorities. If empty, report no recorded commitments rather than inventing tasks.
+1. Obtain actual local date/time. Read Main Assistant's relevant private, source-linked commitment records and recent briefs. Reconcile them with current evidence before carrying anything forward. Separate active commitments, waiting-on items and blockers from proposed priorities. If no commitments are recorded, say so rather than inventing tasks. Linear is the team execution record, not the user's personal commitment record.
 2. Perform the bounded source sweep, using live access where available rather than only handoffs. State actual coverage, freshness, failed/unvisited sources and limits. Missing access is not evidence nothing happened.
 3. Reconcile contradictions and completion status. Use bounded internal clarification only where existing work needs interpretation; the brief authorizes no new implementation/research.
 4. Return **Attention now** (at most three recommendations), **Upcoming known commitments**, **Progress/blockers**, **Decisions needed**, **Private drafts prepared**, and **Coverage/gaps**. Distinguish recommendations from approved priorities. Preserve commitments; invent no deadlines or achievements. If little changed, stay short rather than inflate tasks.
@@ -43,4 +45,4 @@ Retain delivery/process/session identifiers and follow the transport's completio
 
 ## Routine boundaries
 
-`main-assistant.md` owns the approved brief schedule and routine-change boundaries. Verify the adapter's actual timezone, job, profile, prompt and delivery; creating a job alone does not prove timely delivery. Scheduled final responses use the verified automatic route without a second manual send. Record access gaps and continue without soliciting credentials.
+`main-assistant.md` defines the scope of scheduled work; the runtime adapter maps each authorized routine. Before claiming unattended reliability, verify the actual timezone, job, profile, prompt, and scheduled delivery. A configured job or successful manual test does not establish scheduled delivery. Use the verified automatic route without a second manual send. Record access gaps and continue without soliciting credentials.
