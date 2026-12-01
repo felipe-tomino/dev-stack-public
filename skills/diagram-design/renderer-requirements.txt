@@ -1,0 +1,5 @@
+# Optional local PNG/PDF renderer; install only in a dedicated virtual environment.
+playwright==1.57.0
+greenlet==3.2.5
+pyee==13.0.1
+typing_extensions==4.16.0

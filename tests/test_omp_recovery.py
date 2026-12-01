@@ -1,7 +1,7 @@
 """Offline designer recovery through the real OMP AgentSession and adapter.
 
 Run: python3 -m unittest discover -s tests -p test_omp_recovery.py -v
-Requires OMP 18.14.0; OMP_RECOVERY_TEST_OMP overrides binary discovery.
+Targets OMP 19.1.1; OMP_RECOVERY_TEST_OMP overrides binary discovery.
 Missing OMP skips; native loader, SDK, timeout and assertion failures fail.
 No credentials, network inference, Claude process, or external Bun is required.
 """
@@ -63,7 +63,7 @@ export default function regression(host) {
       mkdirSync(cwd);
       const auth = await AuthStorage.create(":memory:");
       let session;
-      // pi.pi.settings is the process singleton in OMP 18.14. Each harness process
+      // pi.pi.settings is the native process singleton. Each harness process
       // owns its disposable HOME; use that same instance in the nested SDK session.
       const settings = Settings.instance;
       cfgRetryFallbackChains.clearOverride(settings);
@@ -324,7 +324,7 @@ class NativeRecoveryTests(unittest.TestCase):
             candidate = Path.home() / ".local/bin/omp"
             omp = str(candidate) if candidate.is_file() else None
         if not omp:
-            raise unittest.SkipTest("requires native OMP 18.14.0 (see module docstring)")
+            raise unittest.SkipTest("requires native OMP (target: 19.1.1; see module docstring)")
         cls.temporary = tempfile.TemporaryDirectory(prefix="dev-stack-recovery-offline-")
         cls.addClassCleanup(cls.temporary.cleanup)
         root = Path(cls.temporary.name).resolve()

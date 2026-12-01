@@ -1,4 +1,4 @@
-"""Offline native OMP lifecycle regressions (Python 3.11 + OMP; no inference).
+"""Offline native OMP 19.1.1 lifecycle regressions (Python 3.11; no inference).
 
 Run: python3 -m unittest discover -s tests -p test_omp_ui_ux.py -v
 Optional binary override: OMP_DESIGNER_TEST_OMP. Missing OMP skips;
@@ -150,7 +150,13 @@ export default function regression(pi) {
         assert.equal(pi.getThinkingLevel(), "medium", "branch reused the old session's manual snapshot");
       });
       await check("unstarted_request", async run => {
-        await run.fire("before_agent_start", { prompt: "Adjust existing button spacing", systemPrompt: [] });
+        const updates = await run.fire("before_agent_start", { prompt: "Adjust existing button spacing", systemPrompt: [] });
+        const prompt = updates.flatMap(update => update?.systemPrompt ?? []).join("\n\n");
+        assert.ok(prompt.includes("designer --help"), "routing lost native command discovery");
+        assert.ok(prompt.includes(`designer --json '{"action":"start"}'`));
+        assert.ok(prompt.includes(`designer --json '{"action":"finish"}'`));
+        assert.ok(prompt.includes("call designer directly"), "top-level fallback was omitted");
+        assert.ok(!prompt.includes("xd://"), "routing still requires the removed device transport");
         normalSelected();
       });
       await check("start_finish", async run => {

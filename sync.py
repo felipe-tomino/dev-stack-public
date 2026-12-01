@@ -24,6 +24,7 @@ FILES = {
     "agents/codex/hooks.json": ".codex/hooks.json",
     "agents/ghostty/config": ".config/ghostty/config",
     "integrations/atuin/config.toml": ".config/atuin/config.toml",
+    "agents/hermes/SOUL.md": ".hermes/SOUL.md",
     "agents/hermes/profiles/main-assistant/SOUL.md": ".hermes/profiles/main-assistant/SOUL.md",
     "agents/hermes/profiles/engineering-lead/SOUL.md": ".hermes/profiles/engineering-lead/SOUL.md",
     "agents/hermes/profiles/main-assistant/preferences.json": ".hermes/profiles/main-assistant/portable-preferences.json",
@@ -43,7 +44,51 @@ CONTEXTS = {
     ".codex/AGENTS.md": "agents/codex/AGENTS.md",
     ".claude/CLAUDE.md": "agents/claude/AGENTS.md",
 }
+PRIVATE_INSTRUCTION_MARKER = b"\n<!-- dev-stack:private-instruction-overlay -->\n"
 AUTH_FIELDS = ("headers", "oauth", "auth", "env", "bearer_token_env_var", "http_headers", "env_http_headers")
+
+
+def instruction_targets():
+    return {**CONTEXTS, **{target: source for source, target in FILES.items()
+                          if source.endswith(".md")}}
+
+
+def instruction_plan(home):
+    """Render private, home-local additions without adopting unknown installed prose."""
+    state_path = home / ".local/state/dev-stack/managed.json"
+    check_destination(state_path, home)
+    previous = load_json(state_path)
+    plan = {}
+    for target, source in instruction_targets().items():
+        destination = home / target
+        prior = previous.get("links", {}).get(target)
+        owned_link = (Path(prior) if prior and destination.is_symlink()
+                      and destination.resolve() == Path(prior).resolve() else None)
+        check_destination(destination, home, owned_link)
+        portable = source_bytes(source, home)
+        overlay = home / ".local/state/dev-stack/instruction-overlays" / target
+        check_destination(overlay, home)
+        content = portable
+        if overlay.exists():
+            addition = overlay.read_bytes()
+            if addition:
+                content += PRIVATE_INSTRUCTION_MARKER + addition
+                if not content.endswith(b"\n"):
+                    content += b"\n"
+        if destination.exists():
+            current = destination.read_bytes()
+            digest = hashlib.sha256(current).hexdigest()
+            known = previous.get("instructions", {}).get(target)
+            if current not in (portable, content) and digest != known:
+                raise ValueError(f"Customized instruction requires private reconciliation: {destination}; "
+                                 f"overlay input: {overlay}")
+        plan[destination] = content
+    return plan
+
+
+def instruction_hashes(plan, home):
+    return {target: hashlib.sha256(plan[home / target]).hexdigest()
+            for target in instruction_targets() if home / target in plan}
 
 
 def jsonc_loads(content):
@@ -139,6 +184,56 @@ def merge_servers(existing, selected, owned):
     return result
 
 
+def merge_settings(existing, selected):
+    """Apply selected settings without discarding unrelated nested native preferences."""
+    result = dict(existing)
+    for key, value in selected.items():
+        if isinstance(value, dict) and isinstance(result.get(key), dict):
+            result[key] = merge_settings(result[key], value)
+        else:
+            result[key] = value
+    return result
+
+
+def omp_runtime_settings(destination, portable, home):
+    """Preserve only canonical native setup/update fields, not arbitrary YAML overrides."""
+    check_destination(destination, home)
+    if not destination.exists():
+        return portable
+    lines = destination.read_text().splitlines()
+    preserved = {}
+    for index, line in enumerate(lines):
+        match = re.match(r"""^([ \t]*)(["']?)(setupVersion|update)\2\s*:""", line)
+        if not match:
+            continue
+        if match[1]:
+            raise ValueError(f"Noncanonical OMP runtime setting indentation: {destination}")
+        key = match[3]
+        if key in preserved:
+            raise ValueError(f"Ambiguous OMP runtime setting: {destination}")
+        if key == "setupVersion":
+            value = re.fullmatch(r"setupVersion: ([0-9]+)(?:\s+#.*)?", line)
+            if not value:
+                raise ValueError(f"Noncanonical OMP setupVersion: {destination}")
+            preserved[key] = f"setupVersion: {int(value[1])}\n"
+        else:
+            if line != "update:":
+                raise ValueError(f"Noncanonical OMP update settings: {destination}")
+            block = []
+            for child in lines[index + 1:]:
+                if child.strip() and not child.startswith((" ", "\t", "#")):
+                    break
+                if child.strip() and not child.lstrip().startswith("#"):
+                    block.append(child)
+            if len(block) != 1 or not re.fullmatch(r"  auto: (true|false)(?:\s+#.*)?", block[0]):
+                raise ValueError(f"Noncanonical OMP update settings: {destination}")
+            auto = re.fullmatch(r"  auto: (true|false)(?:\s+#.*)?", block[0])[1]
+            preserved[key] = f"update:\n  auto: {auto}\n"
+    if preserved and re.search(r"(?m)^(setupVersion|update):", portable.decode()):
+        raise ValueError("Portable OMP configuration must not own native setup/update settings")
+    return portable + "".join(preserved.values()).encode()
+
+
 def source_bytes(source, home):
     content = (ROOT / source).read_text()
     def render(value):
@@ -164,29 +259,40 @@ def workflow_plan(home):
         raise ValueError(f"Existing literal prompt takes precedence; resolve it before installing the executor template: {literal}")
     if prompt.exists() and not prompt.is_symlink():
         raise ValueError(f"Refusing to replace custom executor template: {prompt}")
-    plan = {home / target: source_bytes(source, home) for target, source in CONTEXTS.items()}
+    plan = instruction_plan(home)
     plan[prompt] = ROOT / "agents/omp/SYSTEM_TEMPLATE.md"
     plan[home / ".pi/agent/extensions/work-mode.ts"] = ROOT / "agents/pi/work-mode.ts"
     for source, target in FILES.items():
-        if source.endswith(".md") or source.endswith("/weekday-brief.json"):
+        if source.endswith("/weekday-brief.json"):
             destination = home / target
             content = source_bytes(source, home)
             if source.endswith(".json"):
                 current = load_json(destination)
-                current.update(json.loads(content))
+                current = merge_settings(current, json.loads(content))
                 content = json_bytes(current)
             plan[destination] = content
     for source in sorted((ROOT / "workflows").rglob("*.md")):
+        if any(part.startswith(".") for part in source.relative_to(ROOT / "workflows").parts):
+            continue
         plan[home / ".agents/workflows" / source.relative_to(ROOT / "workflows")] = source
     for source in sorted((ROOT / "skills").iterdir()):
+        if source.name.startswith("."):
+            continue
+        skill = source.is_dir() and (source / "SKILL.md").is_file()
+        if not skill and not source.is_file():
+            continue
         plan[home / ".agents/skills" / source.name] = source
-        if source.is_dir() and (source / "SKILL.md").is_file():
+        if skill:
             plan[home / ".claude/skills" / source.name] = source
     for root in (".hermes/skills", ".hermes/profiles/main-assistant/skills",
                  ".hermes/profiles/engineering-lead/skills"):
-        plan[home / root / "writing"] = ROOT / "skills/writing"
+        for name in ("writing", "diagram-design", "egm"):
+            plan[home / root / name] = ROOT / "skills" / name
         plan[home / root / "personal/google-workspace"] = ROOT / "skills/google-workspace"
-    plan[home / ".hermes/skills/tdd"] = ROOT / "skills/tdd"
+    # Workflow Builder implements the tooling setup. The work profiles coordinate,
+    # and do not acquire implementation disciplines through shared discovery.
+    for name in ("code-review", "codebase-design", "diagnosing-bugs", "tdd", "writing-for-agents"):
+        plan[home / ".hermes/skills" / name] = ROOT / "skills" / name
     plan.update(designer_plan(home))
     return plan
 
@@ -264,6 +370,7 @@ def provision_browser(home, dry_run):
 
 def build_plan(home, profile):
     state_path = home / ".local/state/dev-stack/managed.json"
+    check_destination(state_path, home)
     previous = load_json(state_path)
     catalog = json.loads(source_bytes("mcp/catalog.json", home))
     if not isinstance(catalog, dict):
@@ -279,10 +386,13 @@ def build_plan(home, profile):
         if source.endswith((".json", ".jsonc")):
             current = load_json(destination)
             selected_settings = json.loads(source_bytes(source, home))
-            current.update(selected_settings)
+            current = merge_settings(current, selected_settings)
             plan[destination] = json_bytes(current)
         else:
-            plan[destination] = source_bytes(source, home)
+            content = source_bytes(source, home)
+            if source == "agents/omp/config.yml":
+                content = omp_runtime_settings(destination, content, home)
+            plan[destination] = content
     for agent in ("omp", "pi"):
         path = home / f".{agent}/agent/mcp.json"
         current = load_json(path)
@@ -295,7 +405,7 @@ def build_plan(home, profile):
     path = home / ".codex/config.toml"
     current = tomllib.loads(path.read_text()) if path.exists() else {}
     servers = merge_servers(current.get("mcp_servers", {}), {k: codex_server(v) for k, v in selected.items()}, owned)
-    current.update(tomllib.loads(source_bytes("agents/codex/config.toml", home).decode()))
+    current = merge_settings(current, tomllib.loads(source_bytes("agents/codex/config.toml", home).decode()))
     current["mcp_servers"] = servers
     plan[path] = toml_bytes(current)
     tomllib.loads(plan[path].decode())
@@ -304,7 +414,8 @@ def build_plan(home, profile):
     retired = {home / target: Path(source) for target, source in previous.get("links", {}).items() if home / target not in plan}
     managed_links = {path: content for path, content in plan.items() if isinstance(content, Path)}
     state = {"profile": profile, "servers": sorted(catalog["mcpServers"]),
-             "links": {str(p.relative_to(home)): str(s) for p, s in managed_links.items()}}
+             "links": {str(p.relative_to(home)): str(s) for p, s in managed_links.items()},
+             "instructions": instruction_hashes(plan, home)}
     adapter = home / DESIGNER_ADAPTER
     if adapter in plan:
         state["designer_adapter_sha256"] = hashlib.sha256(plan[adapter]).hexdigest()
@@ -330,6 +441,7 @@ def sync(home, dry_run, only_browser=False, only_designer=False,
     if profile is not None and scoped:
         raise ValueError("--profile requires a full sync; omit --only-*")
     state_path = home / ".local/state/dev-stack/managed.json"
+    check_destination(state_path, home)
     previous = load_json(state_path)
     if only_browser:
         if not dry_run and (not shutil.which("node") or not shutil.which("npm")):
@@ -346,6 +458,8 @@ def sync(home, dry_run, only_browser=False, only_designer=False,
         if only_designer or only_workflows:
             state["designer_adapter_sha256"] = hashlib.sha256(
                 plan[home / DESIGNER_ADAPTER]).hexdigest()
+        if only_workflows:
+            state["instructions"] = instruction_hashes(plan, home)
         plan[state_path] = json_bytes(state)
     else:
         profile = profile if profile is not None else previous.get("profile", "work")
@@ -359,6 +473,9 @@ def sync(home, dry_run, only_browser=False, only_designer=False,
         prior = previous_links.get(str(path.relative_to(home)))
         expected = Path(prior) if prior and path.is_symlink() and path.resolve() == Path(prior).resolve() else link
         check_destination(path, home, expected)
+        if link and path.exists() and not path.is_symlink():
+            if not (link.is_file() and path.is_file() and path.read_bytes() == link.read_bytes()):
+                raise ValueError(f"Refusing customized managed link destination: {path}")
         if link:
             same = path.is_symlink() and path.resolve() == link.resolve()
         else:

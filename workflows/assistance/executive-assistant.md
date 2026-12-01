@@ -18,16 +18,16 @@ Start from current commitments, recent user activity and active projects. Search
 - **Gmail:** relevant recent threads, requests, commitments, awaiting replies and time-sensitive changes. No sending, marking read, relabeling or mailbox mutations. Retain private summaries/pointers rather than inbox copies.
 - **Drive/Docs:** current relevant plans, documents and notes warranted by links or active work. No sharing, document writes or exports to external services under read authority.
 - **Calendar:** upcoming commitments and changes for awareness only; meeting briefs require explicit user selection.
-- **Avoma:** relevant calls, notes, decisions and actions with original evidence and source IDs where available. Distinguish internal planning from customer evidence and transcript claims from verified audio.
+- **Avoma:** relevant calls, notes, decisions and actions with original evidence and source IDs where available. Distinguish internal planning from customer evidence and transcript claims from verified audio. Use only the selected role's existing authorized route and audience; a shared procedural skill does not grant transcript access. Work Build Orchestrator needs scoped product/customer and engineering evidence, not Work Assistant's private personal-work transcripts. Workflow Builder maintains tooling, not these source audiences.
 - **Other sources:** follow relevant tracker links, local artifacts and connected integrations. Do not use broad warehouse queries, costly research or account-wide harvesting simply to widen coverage.
 
 Collect for relevant decisions, not exhaustive coverage. Do not start another worker merely for routine source reads.
 
-For separately authorized research, follow Main Assistant's [temporary research worker procedure](main-assistant.md#temporary-research-workers). This does not change passive access to existing execution sessions or turn briefs, status requests, and read-only discovery into workstream approval.
+For separately authorized research, follow Work Assistant's [temporary research worker procedure](main-assistant.md#temporary-research-workers). This does not change passive access to existing execution sessions or turn briefs, status requests, and read-only discovery into workstream approval.
 
 ## Daily brief
 
-1. Obtain actual local date/time. Read Main Assistant's relevant private, source-linked commitment records and recent briefs. Reconcile them with current evidence before carrying anything forward. Separate active commitments, waiting-on items and blockers from proposed priorities. If no commitments are recorded, say so rather than inventing tasks. Linear is the team execution record, not the user's personal commitment record.
+1. Obtain actual local date/time. Read Work Assistant's relevant private, source-linked commitment records and recent briefs. Reconcile them with current evidence before carrying anything forward. Separate active commitments, waiting-on items and blockers from proposed priorities. If no commitments are recorded, say so rather than inventing tasks. Linear is the team execution record, not the user's personal commitment record.
 2. Perform the bounded source sweep, using live access where available rather than only handoffs. State actual coverage, freshness, failed/unvisited sources and limits. Missing access is not evidence nothing happened.
 3. Reconcile contradictions and completion status. Use bounded internal clarification only where existing work needs interpretation; the brief authorizes no new implementation/research.
 4. Return **Attention now** (at most three recommendations), **Upcoming known commitments**, **Progress/blockers**, **Decisions needed**, **Private drafts prepared**, and **Coverage/gaps**. Distinguish recommendations from approved priorities. Preserve commitments; invent no deadlines or achievements. If little changed, stay short rather than inflate tasks.

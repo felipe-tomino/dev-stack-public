@@ -20,13 +20,15 @@ This inventory records the consolidation decisions; it is human-facing reference
 | `writing` | Keep shared | Drafting, editing, critique and PR descriptions; voice preservation and format-specific references. |
 | `google-workspace` | Keep shared | Personal Docs/Sheets through a read-only MCP; account-verified `gws` for other authorized work. No role or permission escalation. |
 | `visual-design` | Keep minimal | All UI/UX decisions and tasks use Opus 5.5 High; a short guide uses UXPeak advice and Mobbin references without a local/full workflow split. |
+| `diagram-design` | Share pinned upstream skill | Diagrams and visualizations in all four executors and three Hermes profiles. Keep client styles private; see [renderer setup](diagram-design/RENDERER.md). |
 | Vendor's 12 designer skills and read-order gate | Remove from active workflow | Useful concerns are expressed in `visual-design`; no compulsory skill bundle, emotion question, palette CSV or docs trio. |
 | Personal OMP UI/UX adapter | Keep independent | Model/effort selection, restoration, cancellation, session-local manual pin and context lifetime only; no external designer package. |
 | Native executor instructions | Keep thin | Select the same method in OMP, Codex, Claude Code, and Pi; expose actual native capabilities. |
 | OMP executor template | Adapt native base prompt | Preserve live tool/skill/rule catalogs while the portable method owns process; no competing bundled delegation or cleanup recipes. |
+| Portable `egm` | Explicit-only, separate opt-in | Run pinned upstream EGM protocols in Hermes/Pi, with personas, standards and fresh reviewer dispatch; native OMP/Codex/Claude `egm-*` plugins remain separate. Role and scope do not change. |
 | Executor strategy comparison | On demand | Replay actual affected tasks before/after a strategy change; no routine evaluation stage or installed framework. |
 
-The result is 10 active shared skills. Fewer files is not the target; each retained entry has a distinct trigger and finish condition.
+The ordinary execution disciplines remain separate from the explicit-only EGM bundle. Fewer files is not the target; each retained entry has a distinct trigger and finish condition.
 
 ## Reference decisions
 
@@ -45,7 +47,13 @@ Read `~/.agents/skills/<name>/SKILL.md` with native file tools; expand `~` and r
 
 `sync.py --only-designer` installs only the model adapter and its portable visual/common dependencies; no npm package or Node validator is needed. Shared writing, prose editing, Google Workspace import only common policy and remain available to assistance.
 
-The native Hermes profiles select portable assistant roles; OMP, Pi, Codex and Claude Code currently select executor roles. A different runtime can host either role through an appropriate separate native profile, without changing the method. Tool availability is not equivalent across runtimes and does not grant side-effect authority.
+Hermes `main-assistant` and `engineering-lead` select support roles. Hermes `default` is the builder for workflow setup only. OMP, Pi, Codex and Claude Code are general coding executors. A role does not gain permissions merely because it can load a skill.
+
+### Explicit EGM
+
+Only an explicit EGM request activates [`egm`](egm/SKILL.md). Hermes and Pi read that entrypoint and execute the selected actual upstream protocol with bundled personas, standards and integration guidance. Hermes uses conforming fresh native children where available; Pi can use the included fresh-process no-tools reviewer runner with explicitly curated evidence bytes, without another executor. Unavailable isolation/capabilities stop the affected review gate, not substitute an in-session critique or approval bypass. Assistance may orchestrate requested design work, not inherit an executor role or implementation authority.
+
+The portable name is `egm`; native OMP/Codex/Claude plugins keep their upstream `egm-*` names. Nested vendored entries are deliberately named `PROTOCOL.md`, preventing recursive skill discovery from registering competing commands. The bundle is pinned to upstream commit `d306fb1fe813115d2ee5da11abb3fc949f4962ee`; [provenance, transformations and verification](egm/PROVENANCE.md) and its hash manifest distinguish preserved upstream assets from the local runtime adapter. It is not an upstream-supported Hermes/Pi plugin or a claim of live-runtime parity.
 
 ## Attribution
 

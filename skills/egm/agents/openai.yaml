@@ -1,0 +1,5 @@
+interface:
+  display_name: "Portable EGM (explicit)"
+  short_description: "Run requested EGM protocols in Hermes or Pi"
+policy:
+  allow_implicit_invocation: false

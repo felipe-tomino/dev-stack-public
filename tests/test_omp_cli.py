@@ -1,7 +1,7 @@
 """Offline CLI process tests through native OMP; no credentials or inference.
 
 Run: python3 -m unittest discover -s tests -p test_omp_cli.py -v
-Requires OMP 18.14.0 (OMP_CLI_TEST_OMP overrides discovery) and Python 3.
+Targets OMP 19.1.1 (OMP_CLI_TEST_OMP overrides discovery) and Python 3.
 Missing OMP skips; loader/runtime failures fail. Fake CLI runs in isolated HOME.
 Managed-policy hooks remain authorized; fake tests do not prove hook suppression.
 """
@@ -232,7 +232,7 @@ class CliInferenceTests(unittest.TestCase):
             candidate = Path.home() / ".local/bin/omp"
             omp = str(candidate) if candidate.is_file() else None
         if not omp:
-            raise unittest.SkipTest("requires native OMP 18.14.0")
+            raise unittest.SkipTest("requires native OMP (target: 19.1.1)")
         cls.temporary = tempfile.TemporaryDirectory(prefix="dev-stack-cli-offline-")
         cls.addClassCleanup(cls.temporary.cleanup)
         root = Path(cls.temporary.name).resolve()

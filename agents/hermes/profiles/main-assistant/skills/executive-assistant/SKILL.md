@@ -9,4 +9,4 @@ license: MIT
 
 Read `~/.agents/workflows/assistance/AGENTS.md`, `~/.agents/workflows/assistance/main-assistant.md` and `~/.agents/workflows/assistance/executive-assistant.md`. They are the role and administrative procedure authority; this skill only supplies the native entrypoint.
 
-Read `@HOME@/.hermes/shared/work-management/OPERATING-MODEL.md` for private record locations, source-access records, supported Bot messaging, scheduler verification.
+Consult relevant sections of `@HOME@/.hermes/shared/work-management/OPERATING-MODEL.md` on demand for private record locations, source-access records, supported Bot messaging or scheduler verification; do not reread the full adapter for each source query.

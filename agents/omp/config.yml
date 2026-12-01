@@ -1,6 +1,6 @@
 modelRoles:
   web: openai-codex/gpt-6-luna
-  default: openai-codex/gpt-6.1-sol
+  default: openai-codex/gpt-6.2-sol:high
   smol: openai-codex/gpt-6-luna:medium
   task: openai-codex/gpt-6.1-sol:medium
   slow: openai-codex/gpt-6-astra:high
@@ -18,8 +18,8 @@ skills:
   ignoredSkills:
     - devcontainer
 tools:
-  xdevDocs: builtins
-  xdevNotices: false
+  commandDocs: builtins
+  commandNotices: false
 retry:
   maxRetries: 3
   maxDelayMs: 10000

@@ -13,7 +13,8 @@ and visual critique, calls designer action "start" BEFORE UI/UX reasoning or wor
 Read ${skill}; it is the short guide for the configured @designer role,
 with UXPeak guidance and Mobbin references as support.
 Call designer action "finish" before non-UI/UX work or the final response.
-If exposed as xd://designer, read its schema and invoke it with write and JSON.
+When mounted as a command, run designer --help, then designer --json '{"action":"start"}'
+or designer --json '{"action":"finish"}' through bash. When exposed top-level, call designer directly.
 Backend-only work, UI-preserving wiring and designer-tooling configuration stay normal.
 Automatic stages may recover through Claude CLI, then Sol, then Astra; report each fallback.
 Explicit model choices and manual /designer pins do not authorize substitution.

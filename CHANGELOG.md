@@ -1,5 +1,12 @@
 # Changelog
 
+## Share Diagram Design and EGM; protect private workflow instructions
+
+- Install pinned Diagram Design and an explicit portable EGM entry for the four executors and three Hermes profiles. Keep native EGM plugins separate and work-only skills outside the repository.
+- Keep the Hermes profile IDs; name the roles Workflow Builder, Work Assistant and Work Build Orchestrator. Builder can implement workflow setup. Meeting-evidence guidance does not grant access to another profile’s sources.
+- Preserve private additions to native instructions through home-local overlays. Refuse unrecognized edits, preserve unrelated nested settings, and skip hidden discovery metadata.
+- Update native prompt, command discovery, permission and designer routing checks for OMP 19.1.1. Sync does not restart sessions or activate scheduled routines.
+
 ## Keep the host agents and route EGM across them
 
 - Remove the Docker launchers and their installer wiring. Keep regular OMP, Pi model switching, and dedicated host headless Chromium.

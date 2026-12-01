@@ -54,10 +54,10 @@ The user's method lives outside native agent configuration. Assistance and execu
 | Authority | Responsibility | Current runtime attachment |
 | --- | --- | --- |
 | [`workflows/POLICY.md`](workflows/POLICY.md) | Shared authorization, evidence, privacy and focus boundaries | Both workflows |
-| [`workflows/assistance/`](workflows/assistance/AGENTS.md) | Main Assistant organization and Engineering Lead product/engineering representation | Hermes profile selectors |
-| [`workflows/execution/AGENTS.md`](workflows/execution/AGENTS.md) and [`skills/POLICY.md`](skills/POLICY.md) | Risk-proportional execution, relevant disciplines and verified delivery | OMP, Codex, Claude Code and Pi |
+| [`workflows/assistance/`](workflows/assistance/AGENTS.md) | Work Assistant: personal commitments and administration. Work Build Orchestrator: product/engineering decisions and verified handoffs. | Hermes profiles `main-assistant` and `engineering-lead` |
+| [`workflows/execution/AGENTS.md`](workflows/execution/AGENTS.md) and [`skills/POLICY.md`](skills/POLICY.md) | Implementation, tests and review | OMP, Pi, Codex, Claude Code; Hermes `default` (**Workflow Builder**) for the user's workflow setup only |
 
-Main Assistant and Engineering Lead are optional parallel assistants, outside the executor workflow. Hermes is their current runtime, not their behavioral authority. Native files under `agents/` select a role and supply discovery, record, transport and scheduler details. Assistance does not load implementation methodology; executors do not load assistant personas. Shared writing and Google Workspace capabilities import only the common policy.
+The two work assistants are optional. The user can go directly to a coding agent or ask Work Build Orchestrator to coordinate a chosen executor. Workflow Builder can build and test the agent setup, but does not implement product work or take over personal commitments. The display names do not change native profile IDs, private records, scheduler targets, or existing sessions.
 
 Install or refresh the instructions, skills, OMP executor prompt template and personal visual model adapter without changing model settings, MCPs, native hooks, task data, browser setup or active routines:
 
@@ -67,6 +67,10 @@ python3 sync.py --only-workflows
 ```
 
 Portable files are linked under `~/.agents/workflows/`; shared skills remain under `~/.agents/skills/`. Native context files select explicit roles. `--only-workflows` also installs the OMP executor template and updates the independent personal UI/UX adapter. It restores Hermes declarative brief intent, never a live job, and does not manage npm plugins. Sync does not restart agents.
+
+Private additions to native executor instructions, Hermes `SOUL.md`, the two Hermes adapter skills, and the operating model belong in `~/.local/state/dev-stack/instruction-overlays/<native-target-relative-path>`. For example, `.pi/agent/AGENTS.md` under that directory is appended only to Pi's adapter. Edit the private input, not the generated target. Keep the overlay outside Git; protect its directory and files with owner-only permissions. The ownership record stores hashes, not the private text.
+
+On first upgrade, sync refuses an unknown customized instruction before writing anything. Back up the exact native file privately, compare it to the rendered portable source, and move only the additions you intend to keep into the overlay. Once reviewed, move the old target to the private backup and rerun the dry run. Check that the installed file contains both sets of instructions and that a second dry run is empty. Do not adopt a local file by blindly appending its entire contents or recording an unreviewed hash.
 
 To host an assistant in another runtime, use a separate native profile/configuration, point its native instructions to `~/.agents/workflows/assistance/AGENTS.md` and the selected `main-assistant.md` or `engineering-lead.md`, and provide that environment's private-record and supported transport/routine mapping. Reuse the role files unchanged; do not copy an executor's building policy or assume Hermes-specific connectors exist. The current adapters keep OMP, Pi, Codex and Claude Code in executor roles. Runtime capabilities can differ; report missing capabilities rather than claiming equivalent behavior.
 
@@ -85,23 +89,23 @@ For authorized changes to executor strategy, [the on-demand comparison guide](wo
 
 ## Pi model switching
 
-Pi defaults to **GPT-6.2 Sol/high**. Its model-role extension selects **Opus 5.5/high** for design in the same conversation. See [Pi setup](agents/pi/README.md) for model commands, reload behavior, and tests.
+Pi defaults to **GPT-6.2 Sol/high**. In the same Pi conversation, `/design` selects **Opus 5.5/high** and `/code` restores the coding model. `/code` does not launch Claude Code; **Claude Code** is Anthropic’s separate executor. See [Pi setup](agents/pi/README.md).
 
 ## EGM design workflow
 
 [Elephant-Goldfish Model (EGM)](https://github.com/google/elephant-goldfish-model) is opt-in for brainstorming, drafting specs, independent design review, and drift reporting. Ordinary coding still uses the personal execution method.
 
-| Agent | How to start an EGM brainstorm |
+Use the shared [`egm` skill](skills/egm/SKILL.md) when you explicitly want EGM. It includes the pinned protocol, reviewer roles and supporting material; its installation does not grant delegation or write permissions.
+
+| Agent | Entry point |
 | --- | --- |
-| OMP | `/skill:egm-brainstorm` |
-| Claude Code | `/egm:egm-brainstorm` |
-| Codex | Select `egm-brainstorm` in the skill picker |
-| Pi | Ask for EGM. Pi prepares a handoff to your chosen EGM-enabled executor. |
-| Hermes | Ask for EGM. The assistant coordinates with your chosen EGM-enabled executor through its existing handoff. |
+| OMP | `/skill:egm`; with the native plugin, `/skill:egm-brainstorm` starts a brainstorm directly. |
+| Claude Code | `/egm`; with the native plugin, `/egm:egm-brainstorm`. |
+| Codex | Select `egm` or an installed native `egm-*` skill. |
+| Pi | `/skill:egm` in the current session. |
+| Hermes | Load `egm` in the current profile. Its role and the authorized work determine which stages it can perform. |
 
-Pi and Hermes do not have a supported EGM plugin. The handoff preserves EGM's fresh-context review instead of substituting an in-session review.
-
-Install the complete upstream plugin on each native executor you use. EGM needs the bundled reviewer personas, document standards, and integration guides; copying just `skills/` is not enough.
+An independent reviewer needs a fresh context and the relevant artifacts. A second pass in the same conversation is not independent review. Where the necessary worker, target or permissions are unavailable, report the blocked stage or use an authorized handoff. Install the native plugin separately if you want its harness-specific commands:
 
 ```sh
 omp plugin marketplace add google/elephant-goldfish-model
@@ -114,7 +118,7 @@ codex plugin marketplace add google/elephant-goldfish-model
 codex plugin add egm@egm
 ```
 
-Start fresh sessions after installation. Sync applies the tracked Claude and Codex settings but does not install plugins; OMP uses its native plugin manager. See the upstream [harness guide](https://github.com/google/elephant-goldfish-model/blob/main/docs/harnesses.md) for support and verification limits.
+Start a fresh session after installation. Sync installs the shared skill; it does not install marketplace plugins or start workers. See the upstream [harness guide](https://github.com/google/elephant-goldfish-model/blob/main/docs/harnesses.md) for native plugin support.
 
 ## OMP runtime overhead
 
@@ -127,7 +131,7 @@ Start fresh sessions after installation. Sync applies the tracked Claude and Cod
 | No title refresh after todo replanning | `title.refreshOnReplan: false` |
 | Planning available, not entered at startup | `plan.enabled: true`, `plan.defaultOnStartup: false` |
 | Goal mode available when deliberately selected | `goal.enabled: true` |
-| Mounted device details loaded on demand | `tools.xdevDocs: builtins`, `tools.xdevNotices: false`; discover with `read xd://` |
+| Command details loaded on demand | `tools.commandDocs: builtins`, `tools.commandNotices: false`; use the mounted command’s `--help` for its schema |
 | Bounded provider recovery | `retry.maxRetries: 3`, `retry.maxDelayMs: 10000`; rate limits walk an installed chain |
 | Detect silent provider stalls | 60s first-event and 120s idle stream watchdogs |
 | Surface terminal failures | `error.notify: on` |
@@ -136,7 +140,7 @@ TTSR and bundled rules remain enabled. The config lists nine disabled TypeScript
 
 Full sync restores these runtime settings. `--only-workflows` refreshes portable instructions, skills and the executor template without changing runtime settings. The visual adapter, LSP/AST/Eval, background execution, model roles and MCPs are retained.
 
-The template omits the eager mounted-device catalog while retaining native tool schemas and discovery. This does not disable connectors or alter their permissions. OMP may still append native MCP routing/server guidance outside the template; lazy catalog loading is not complete removal of connector context. Existing conversations retain their history. The execution method calls for precise evidence and concise handoffs when a task changes or context saturates, not arbitrary resets.
+The template keeps compact command summaries and native discovery; full schemas remain available on demand. Native MCP routing and server guidance can still appear outside the template. This changes prompt size, not connector permissions.
 
 The watchdogs bound provider silence, not legitimate tool execution or total task duration. Optional external reads use the tool's supported deadline/cancellation and must not delay an already-supported answer; essential prerequisites remain explicit blockers.
 
@@ -146,7 +150,7 @@ The watchdogs bound provider silence, not legitimate tool execution or total tas
 
 Full and workflow-scoped sync refuse a competing user-level `SYSTEM.md`, a regular custom `SYSTEM_TEMPLATE.md` or an unrelated destination symlink before any writes. Resolve the reported ownership/precedence conflict explicitly rather than deleting personal instructions. Project-level custom prompts and explicit CLI overrides retain native precedence; the user template is not a permission mechanism.
 
-The template uses the [OMP 18.14.0 native prompt contract](https://github.com/can1357/oh-my-pi/blob/v18.14.0/packages/coding-agent/src/system-prompt.ts). Review native template variables when upgrading OMP. Restart the process and use `omp --continue` or `omp --resume` to retain the conversation; running processes cache prompt source and skill discovery. A stale advertised skill is not evidence that its plugin remains installed—check fresh native discovery. No sessions are restarted by sync.
+The template targets OMP **19.1.1**: optional tools can be mounted as shell commands, with native references under `help://`. Check the template and run the native prompt tests when upgrading OMP. Restart normally with `omp --continue` or `omp --resume` to retain a conversation while reloading template and skill discovery. Sync does not restart sessions.
 
 ## Personal visual workflow and OMP adapter
 
@@ -179,7 +183,7 @@ python3 -B -m unittest discover -s tests -p test_omp_ui_ux.py -v
 
 They require Python 3.11+ and installed OMP, use isolated homes and the actual scoped installer, and exercise role/effort selection, restoration, cancellation/rollback ordering, session boundaries, manual pinning and owned-context lifetime. Missing OMP skips; runtime failures fail the tests.
 
-Native OMP `/review` still generates file-count-based Distribution Guidelines. The executor template explicitly treats that generated count as a default and applies the shared risk-based review policy instead, preserving frozen diff URLs, source restrictions and reviewer counts explicitly requested in Additional Instructions. This is an instruction-level correction, not a change to the native generator or a mechanical cap. The compiled 18.14.0 custom-command loader cannot resolve the host-package imports needed for a thin native-command subclass; no command override or binary patch is installed.
+Native OMP `/review` generates file-count-based Distribution Guidelines. The template treats that count as a default and applies the shared risk-based review policy, preserving frozen diff URLs, source restrictions and reviewer counts explicitly requested in Additional Instructions. No native command override or binary patch is installed.
 
 Offline runtime checks:
 
@@ -191,11 +195,11 @@ These exercise lifecycle/recovery, the inference-only subprocess and native prom
 
 ## Executor browser automation
 
-The [shared browser policy](workflows/POLICY.md#browser-isolation) requires headless automation with an agent-owned executable and profile, separate from the user's browser. OMP uses its native Puppeteer-backed Eval `browser` integration; no parallel automation framework is installed by the workflow. Project instructions own their test runners, dependencies and browser setup. Running a project's suite and inspecting its UI through the native browser are separate activities.
+The [shared browser policy](workflows/POLICY.md#browser-isolation) requires agent-owned headless automation, separate from the user's browser. OMP uses its native Eval `browser` integration. Leave `app` unset; the runtime may select headless WebKit or managed Chromium. Project test runners and optional diagram exporters are separate from interactive browser control.
 
-OMP's tracked configuration enables the native helper and headless mode while disabling relay, configured CDP attachment, Tern and cmux browser routing. Headless mode alone would not disable those alternative routes. The dedicated executable below keeps automation separate from personal Chrome and fails rather than falling back to it.
+OMP’s tracked configuration enables headless mode and disables relay, configured CDP attachment, Tern and cmux browser routing. Headless mode alone would not disable those routes. The dedicated Chromium launcher below is for the Chromium path; do not pass the executable as `app` to force a backend.
 
-If authentication needs manual action, ask the user to perform it rather than taking over their browser. Browser isolation applies to executors, Main Assistant and Engineering Lead alike.
+If authentication needs manual action, ask the user to perform it rather than taking over their browser. Browser isolation applies to all roles.
 
 ## Dedicated headless Chromium
 
@@ -225,6 +229,8 @@ Setup requires Node.js 22.12+ and npm in addition to Python 3.11+. It installs l
 - `integrations/atuin/config.toml`: quiet history settings; agent hook commands require Atuin on PATH.
 
 Skills are linked into `~/.agents/skills`; Claude's native `~/.claude/skills` links point to the same directories. OMP and Pi are configured to use the shared root, and Codex discovers it natively. Runtime-specific invocation/visibility limits are documented in [skill mechanics](skills/writing-for-agents/SKILL-MECHANICS.md). Loading guidance never grants operational permissions.
+
+[`diagram-design`](skills/diagram-design/SKILL.md) is included for the four executors and all three Hermes profiles. Use a project `.diagram-design` marker to select a private profile under `~/.diagram-design/profiles/`; do not save client branding into this repository. `rfslot` is a Roboflow-only tool installed separately on the work Mac. It is not copied, installed or removed by this repository.
 
 ## MCP selection
 
@@ -312,7 +318,7 @@ Gmail verification created a recipient-free disposable draft, read back its exac
 
 ## Hermes profiles
 
-Main Assistant and Engineering Lead delegate coding work to the user’s selected coding agents; keep native agent/session tools for coordination. Their saved preferences disable coding disciplines. Default Hermes remains available for explicitly requested Hermes changes and uses the shared `tdd` skill. Shared Google Workspace guidance is offered as `personal/google-workspace`, with the bundled `productivity/google-workspace` copy disabled.
+**Workflow Builder** (`default`) builds and tests this workflow setup. **Work Assistant** (`main-assistant`) owns personal commitments and administrative follow-through. **Work Build Orchestrator** (`engineering-lead`) coordinates approved product and engineering work with the chosen executor. Profile IDs remain stable for histories, jobs and bot routes. All three can load Diagram Design, EGM, writing, and `personal/google-workspace`. A skill provides instructions, not source access: Avoma meeting retrieval still requires an authorized profile-specific connector and an in-scope work purpose.
 
 Full sync restores Hermes native role selectors, runtime adapter skills; portable assistance behavior lives in `workflows/assistance/`. Allowlisted model/UI preferences are saved as each profile's `portable-preferences.json`; private `config.yaml` files are untouched. Apply selected preferences through `hermes --profile PROFILE config set KEY VALUE`, preserving local auth, MCPs and approvals. Personal records, handoffs and histories are excluded.
 

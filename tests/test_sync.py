@@ -67,14 +67,17 @@ class SyncSafetyTests(unittest.TestCase):
                              ROOT / "skills/writing")
             self.assertEqual((self.home / root / "skills/personal/google-workspace").resolve(),
                              ROOT / "skills/google-workspace")
-        self.assertEqual((self.home / ".hermes/skills/tdd").resolve(), ROOT / "skills/tdd")
+        builder_skills = ("code-review", "codebase-design", "diagnosing-bugs", "tdd", "writing-for-agents")
+        for name in builder_skills:
+            self.assertEqual((self.home / ".hermes/skills" / name).resolve(), ROOT / "skills" / name)
         for role in ("main-assistant", "engineering-lead"):
             base = self.home / ".hermes/profiles" / role
             disabled = json.loads((base / "portable-preferences.json").read_text())["skills"]["disabled"]
             self.assertIn("test-driven-development", disabled)
             self.assertIn("sdlc-review", disabled)
             self.assertIn("productivity/google-workspace", disabled)
-            self.assertFalse((base / "skills/tdd").exists())
+            for name in builder_skills:
+                self.assertFalse((base / "skills" / name).exists(), name)
         repeated = self.run_sync()
         self.assertEqual(repeated.returncode, 0, repeated.stdout + repeated.stderr)
         self.assertIn("Synced 0 changes", repeated.stdout)
@@ -577,6 +580,291 @@ class SyncSafetyTests(unittest.TestCase):
         repeated = self.run_sync()
         self.assertEqual(repeated.returncode, 0, repeated.stdout + repeated.stderr)
         self.assertEqual(context.stat().st_mtime_ns, before)
+
+    def instruction_sources(self):
+        return {
+            ".omp/agent/RULES.md": "agents/omp/AGENTS.md",
+            ".pi/agent/AGENTS.md": "agents/pi/AGENTS.md",
+            ".codex/AGENTS.md": "agents/codex/AGENTS.md",
+            ".claude/CLAUDE.md": "agents/claude/AGENTS.md",
+            ".hermes/SOUL.md": "agents/hermes/SOUL.md",
+            ".hermes/profiles/main-assistant/SOUL.md": "agents/hermes/profiles/main-assistant/SOUL.md",
+            ".hermes/profiles/engineering-lead/SOUL.md": "agents/hermes/profiles/engineering-lead/SOUL.md",
+            ".hermes/profiles/main-assistant/skills/executive-assistant/SKILL.md":
+                "agents/hermes/profiles/main-assistant/skills/executive-assistant/SKILL.md",
+            ".hermes/skills/work-management-roles/SKILL.md":
+                "agents/hermes/skills/work-management-roles/SKILL.md",
+            ".hermes/shared/work-management/OPERATING-MODEL.md":
+                "agents/hermes/shared/work-management/OPERATING-MODEL.md",
+        }
+
+    def test_private_instruction_overlays_render_all_selectors_and_repeat_cleanly(self):
+        marker = b"\n<!-- dev-stack:private-instruction-overlay -->\n"
+        private = b"TEST private local mapping; never export this prose."
+        sources = self.instruction_sources()
+        originals = {source: (ROOT / source).read_bytes() for source in sources.values()}
+        for target in sources:
+            overlay = self.home / ".local/state/dev-stack/instruction-overlays" / target
+            overlay.parent.mkdir(parents=True, exist_ok=True)
+            overlay.write_bytes(private)
+        installed = self.run_sync("--only-workflows")
+        self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
+        timestamps = {}
+        for target, source in sources.items():
+            destination = self.home / target
+            portable = originals[source].replace(b"@HOME@", str(self.home).encode())
+            self.assertEqual(destination.read_bytes(), portable + marker + private + b"\n")
+            self.assertEqual(destination.stat().st_mode & 0o777, 0o600)
+            timestamps[target] = destination.stat().st_mtime_ns
+        state = (self.home / ".local/state/dev-stack/managed.json").read_bytes()
+        self.assertNotIn(private, state + installed.stdout.encode() + installed.stderr.encode())
+        for source, original in originals.items():
+            self.assertEqual((ROOT / source).read_bytes(), original)
+        for options in (("--only-workflows",), ()):
+            repeated = self.run_sync(*options)
+            self.assertEqual(repeated.returncode, 0, repeated.stdout + repeated.stderr)
+            for target in sources:
+                self.assertEqual((self.home / target).stat().st_mtime_ns, timestamps[target])
+        clean = self.run_sync("--only-workflows")
+        self.assertIn("Synced 0 changes", clean.stdout)
+
+    def test_unknown_instruction_prose_refuses_even_when_overlay_exists(self):
+        for index, target in enumerate(self.instruction_sources()):
+            with self.subTest(target=target):
+                self.home = self.root / f"custom-instruction-{index}"
+                destination = self.home / target
+                destination.parent.mkdir(parents=True)
+                destination.write_text("TEST private custom instruction; do not adopt implicitly\n")
+                overlay = self.home / ".local/state/dev-stack/instruction-overlays" / target
+                overlay.parent.mkdir(parents=True)
+                overlay.write_text("TEST explicit private addition\n")
+                for options in (("--only-workflows",), ()):
+                    result = self.run_sync(*options)
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    self.assertIn("Customized instruction requires private reconciliation", result.stderr)
+                    self.assertNotIn("TEST private custom instruction", result.stderr)
+                    self.assertEqual(destination.read_text(),
+                                     "TEST private custom instruction; do not adopt implicitly\n")
+                    self.assertFalse((self.home / ".local/state/dev-stack/managed.json").exists())
+                    self.assertFalse((self.home / ".agents/workflows").exists())
+
+    def test_managed_instruction_updates_keep_overlay_and_reject_later_manual_edits(self):
+        checkout = self.root / "checkout"
+        shutil.copytree(ROOT, checkout, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+        target = ".codex/AGENTS.md"
+        overlay = self.home / ".local/state/dev-stack/instruction-overlays" / target
+        overlay.parent.mkdir(parents=True)
+        overlay.write_text("TEST private initial mapping\n")
+        result = self.run_sync("--only-workflows", checkout=checkout)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        source = checkout / "agents/codex/AGENTS.md"
+        source.write_text(source.read_text() + "\nPortable revision for TEST\n")
+        overlay.write_text("TEST revised local mapping\n")
+        result = self.run_sync("--only-workflows", checkout=checkout)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        destination = self.home / target
+        rendered = destination.read_text()
+        self.assertIn("Portable revision for TEST", rendered)
+        self.assertIn("TEST revised local mapping", rendered)
+        self.assertNotIn("TEST private initial mapping", rendered)
+        overlay.unlink()
+        result = self.run_sync("--only-workflows", checkout=checkout)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(destination.read_bytes(), source.read_bytes())
+        destination.write_text(destination.read_text() + "\nTEST unrecorded native edit\n")
+        result = self.run_sync("--only-workflows", checkout=checkout)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("Customized instruction", result.stderr)
+        self.assertTrue(destination.read_text().endswith("TEST unrecorded native edit\n"))
+
+    def test_private_overlay_and_state_symlinks_refuse_before_writes(self):
+        outside = self.root / "outside-private"
+        outside.mkdir()
+        private = outside / "private.md"
+        private.write_text("TEST private content\n")
+        for index, kind in enumerate(("overlay", "overlay-root", "instruction", "state")):
+            with self.subTest(kind=kind):
+                self.home = self.root / f"unsafe-overlay-{index}"
+                self.home.mkdir()
+                if kind == "overlay":
+                    destination = self.home / ".local/state/dev-stack/instruction-overlays/.hermes/SOUL.md"
+                elif kind == "overlay-root":
+                    destination = self.home / ".local/state/dev-stack/instruction-overlays"
+                elif kind == "state":
+                    destination = self.home / ".local/state/dev-stack/managed.json"
+                else:
+                    destination = self.home / ".hermes/SOUL.md"
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.symlink_to(outside if kind == "overlay-root" else private)
+                result = self.run_sync("--only-workflows")
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertNotIn("TEST private content", result.stderr)
+                self.assertTrue(destination.is_symlink())
+                self.assertEqual(private.read_text(), "TEST private content\n")
+                self.assertFalse((self.home / ".agents").exists())
+                self.assertFalse((self.home / ".omp").exists())
+                self.assertEqual(list(outside.iterdir()), [private])
+
+    def test_discovery_filters_hidden_metadata_and_shares_portable_skills(self):
+        checkout = self.root / "checkout"
+        shutil.copytree(ROOT, checkout, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+        (checkout / "skills/.DS_Store").write_bytes(b"TEST hidden metadata")
+        hidden = checkout / "skills/.hidden-skill"
+        hidden.mkdir()
+        (hidden / "SKILL.md").write_text("TEST not a discoverable skill")
+        metadata = checkout / "skills/metadata"
+        metadata.mkdir()
+        (metadata / "notes.txt").write_text("TEST not a skill")
+        result = self.run_sync("--only-workflows", checkout=checkout)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for name in (".DS_Store", ".hidden-skill", "metadata"):
+            self.assertFalse(os.path.lexists(self.home / ".agents/skills" / name), name)
+            self.assertFalse(os.path.lexists(self.home / ".claude/skills" / name), name)
+        for name in ("POLICY.md", "manifest.json", "README.md", "CHANGELOG.md", "LICENSE"):
+            self.assertEqual((self.home / ".agents/skills" / name).resolve(),
+                             checkout / "skills" / name)
+            self.assertFalse(os.path.lexists(self.home / ".claude/skills" / name), name)
+        for root in (".hermes", ".hermes/profiles/main-assistant",
+                     ".hermes/profiles/engineering-lead"):
+            for name in ("writing", "diagram-design", "egm"):
+                self.assertEqual((self.home / root / "skills" / name).resolve(),
+                                 checkout / "skills" / name)
+            self.assertEqual((self.home / root / "skills/personal/google-workspace").resolve(),
+                             checkout / "skills/google-workspace")
+        self.assertEqual(sorted(path.name for path in (self.home / ".hermes/profiles").iterdir()),
+                         ["engineering-lead", "main-assistant"])
+
+    def test_skill_links_refuse_custom_directories_before_any_writes(self):
+        for index, relative in enumerate((
+                ".agents/skills/diagram-design", ".claude/skills/egm",
+                ".hermes/skills/diagram-design",
+                ".hermes/profiles/main-assistant/skills/egm",
+                ".hermes/profiles/engineering-lead/skills/personal/google-workspace")):
+            with self.subTest(relative=relative):
+                self.home = self.root / f"custom-skill-{index}"
+                destination = self.home / relative
+                destination.mkdir(parents=True)
+                private = destination / "SKILL.md"
+                private.write_text("TEST customized skill instructions\n")
+                result = self.run_sync("--only-workflows")
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("Refusing customized managed link destination", result.stderr)
+                self.assertFalse(destination.is_symlink())
+                self.assertEqual(private.read_text(), "TEST customized skill instructions\n")
+                self.assertFalse((self.home / ".local/state/dev-stack").exists())
+
+    def test_full_sync_merges_nested_preferences_without_replacing_unrelated_entries(self):
+        claude = self.home / ".claude/settings.json"
+        claude.parent.mkdir(parents=True)
+        claude.write_text(json.dumps({
+            "enabledPlugins": {"private-plugin@local": False, "egm@egm": False},
+            "extraKnownMarketplaces": {"private": {"source": {"source": "directory", "path": "/TEST/local"}}},
+            "hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "TEST-local-hook"}]}]},
+        }))
+        codex = self.home / ".codex/config.toml"
+        codex.parent.mkdir(parents=True)
+        codex.write_text(
+            'model = "old"\n[features]\nprivate_native_flag = true\n'
+            '[plugins."private@local"]\nenabled = false\n'
+            '[marketplaces.private]\nsource_type = "local"\nsource = "/TEST/marketplace"\n'
+            '[desktop]\nprivate_native_preference = "keep"\nconversationDetailMode = "old"\n')
+        result = self.run_sync()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        installed_claude = json.loads(claude.read_text())
+        self.assertFalse(installed_claude["enabledPlugins"]["private-plugin@local"])
+        self.assertTrue(installed_claude["enabledPlugins"]["egm@egm"])
+        self.assertIn("private", installed_claude["extraKnownMarketplaces"])
+        self.assertEqual(installed_claude["hooks"]["SessionStart"][0]["hooks"][0]["command"],
+                         "TEST-local-hook")
+        installed_codex = tomllib.loads(codex.read_text())
+        self.assertTrue(installed_codex["features"]["private_native_flag"])
+        self.assertFalse(installed_codex["plugins"]["private@local"]["enabled"])
+        self.assertEqual(installed_codex["marketplaces"]["private"]["source"], "/TEST/marketplace")
+        self.assertEqual(installed_codex["desktop"]["private_native_preference"], "keep")
+        portable_codex = tomllib.loads((ROOT / "agents/codex/config.toml").read_text())
+        self.assertEqual(installed_codex["desktop"]["conversationDetailMode"],
+                         portable_codex["desktop"]["conversationDetailMode"])
+        repeated = self.run_sync()
+        self.assertEqual(repeated.returncode, 0, repeated.stdout + repeated.stderr)
+        self.assertIn("Synced 0 changes", repeated.stdout)
+
+    def test_full_sync_preserves_only_canonical_native_omp_setup_and_update_settings(self):
+        destination = self.home / ".omp/agent/config.yml"
+        destination.parent.mkdir(parents=True)
+        destination.write_text("setupVersion: 3\nmodelRoles:\n  default: TEST/old\n"
+                               "update:\n  auto: false\n")
+        result = self.run_sync()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        portable = (ROOT / "agents/omp/config.yml").read_bytes()
+        self.assertEqual(destination.read_bytes(), portable + b"setupVersion: 3\nupdate:\n  auto: false\n")
+        repeated = self.run_sync()
+        self.assertEqual(repeated.returncode, 0, repeated.stdout + repeated.stderr)
+        self.assertIn("Synced 0 changes", repeated.stdout)
+
+    def test_ambiguous_native_omp_settings_refuse_before_any_writes(self):
+        examples = (
+            "setupVersion: 1\nsetupVersion: 2\n",
+            "'setupVersion': 3\n",
+            "setupVersion: &version 3\n",
+            "update: {auto: true}\n",
+            "update:\n  auto: true\n  unrelated: private\n",
+            "update:\n  auto: true\n  auto: false\n",
+            "update:\n\tauto: true\n",
+            "update:\n  auto: true\nupdate:\n  auto: false\n",
+        )
+        for index, original in enumerate(examples):
+            with self.subTest(index=index):
+                self.home = self.root / f"ambiguous-native-{index}"
+                destination = self.home / ".omp/agent/config.yml"
+                destination.parent.mkdir(parents=True)
+                destination.write_text(original)
+                result = self.run_sync()
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertEqual(destination.read_text(), original)
+                self.assertFalse((self.home / ".local").exists())
+                self.assertFalse((self.home / ".claude").exists())
+
+    def test_private_overlay_preview_is_read_only_and_accepts_reviewed_portable_base(self):
+        target = ".codex/AGENTS.md"
+        destination = self.home / target
+        destination.parent.mkdir(parents=True)
+        portable = (ROOT / "agents/codex/AGENTS.md").read_bytes()
+        destination.write_bytes(portable)
+        overlay = self.home / ".local/state/dev-stack/instruction-overlays" / target
+        overlay.parent.mkdir(parents=True)
+        overlay.write_text("TEST reconciled private instructions\n")
+        before = {str(path.relative_to(self.home)): path.read_bytes()
+                  for path in self.home.rglob("*") if path.is_file()}
+        preview = self.run_sync("--only-workflows", "--dry-run")
+        self.assertEqual(preview.returncode, 0, preview.stdout + preview.stderr)
+        after = {str(path.relative_to(self.home)): path.read_bytes()
+                 for path in self.home.rglob("*") if path.is_file()}
+        self.assertEqual(after, before)
+        self.assertFalse((self.home / ".local/state/dev-stack/managed.json").exists())
+        installed = self.run_sync("--only-workflows")
+        self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
+        self.assertTrue(destination.read_bytes().startswith(portable))
+        self.assertIn(b"TEST reconciled private instructions", destination.read_bytes())
+
+    def test_unmanaged_local_rfslot_and_avoma_skills_remain_untouched(self):
+        paths = (
+            ".agents/skills/rfslot",
+            ".hermes/skills/personal/avoma",
+            ".hermes/profiles/main-assistant/skills/personal/avoma",
+            ".hermes/profiles/engineering-lead/skills/personal/avoma",
+        )
+        for relative in paths:
+            skill = self.home / relative / "SKILL.md"
+            skill.parent.mkdir(parents=True)
+            skill.write_text("TEST private local-only skill\n")
+        result = self.run_sync()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        state = json.loads((self.home / ".local/state/dev-stack/managed.json").read_text())
+        for relative in paths:
+            destination = self.home / relative
+            self.assertFalse(destination.is_symlink())
+            self.assertEqual((destination / "SKILL.md").read_text(), "TEST private local-only skill\n")
+            self.assertNotIn(relative, state["links"])
 
 
 if __name__ == "__main__":

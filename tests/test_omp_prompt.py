@@ -1,10 +1,10 @@
-"""Offline native OMP prompt/device regressions; no prompt or inference is sent.
+"""Offline OMP 19.1.1 prompt/command regressions; no inference is sent.
 
 Run: python3 -m unittest discover -s tests -p test_omp_prompt.py -v
 Optional binary override: OMP_PROMPT_TEST_OMP. Missing OMP skips; native
 startup/rendering failures do not. Uses isolated homes and dummy credentials,
-real SDK sessions, the native template renderer and read/write device transport.
-Synthetic local devices stand in for mounted services; no MCP servers are started.
+real SDK sessions, the native template renderer and bash command transport.
+Synthetic local tools stand in for services; no MCP servers are started.
 """
 import json
 import os
@@ -28,14 +28,17 @@ export default function regression(pi) {
     try {
       const native = pi.pi;
       const template = readFileSync(process.env.PROMPT_TEST_TEMPLATE, "utf8");
-      const sentinel = "MOUNTED_CATALOG_SENTINEL_7519";
-      const deviceName = "prompt_device_probe";
+      const sentinel = "MOUNTED_DESCRIPTION_SENTINEL_7519";
+      const summary = "MOUNTED_SUMMARY_SENTINEL_8394";
+      const deviceName = "prompt_command_probe";
       const topLevelSentinel = "TOP_LEVEL_DESCRIPTOR_SENTINEL_6271";
       const text = result => result.content.filter(part => part.type === "text").map(part => part.text).join("\n");
       let serial = 0;
       let executions = 0;
       const device = {
-        name: deviceName, label: "Local mounted probe", description: sentinel,
+        // Native custom-tool normalization derives catalog summaries from the
+        // first description line; it does not preserve an extra summary field.
+        name: deviceName, label: "Local command probe", description: `${summary}\n${sentinel}`,
         loadMode: "discoverable", approval: "read",
         parameters: pi.zod.object({ value: pi.zod.string() }),
         async execute(_id, args) {
@@ -49,6 +52,11 @@ export default function regression(pi) {
         parameters: pi.zod.object({}),
         async execute() { return { content: [{ type: "text", text: "unused" }] }; },
       };
+      const settingsFor = (overrides = {}) => native.Settings.isolated({
+        "tools.commands": true, "tools.commandDocs": "builtins", "tools.commandNotices": false,
+        "inlineToolDescriptors": "on", "personality": "none", "skillful": true,
+        "tools.intentTracing": true, ...overrides,
+      });
       async function withSession(overrides, fn) {
         const authStorage = await native.AuthStorage.create(":memory:");
         const modelRegistry = new native.ModelRegistry(authStorage, join(ctx.cwd, "models.yml"));
@@ -59,11 +67,7 @@ export default function regression(pi) {
             authStorage, modelRegistry,
             // Never point helper sessions at a real endpoint, even on regression.
             model: { ...ctx.models.current(), baseUrl: "http://127.0.0.1:9" },
-            settings: native.Settings.isolated({
-              "tools.xdev": true, "tools.xdevDocs": "builtins", "tools.xdevNotices": false,
-              "inlineToolDescriptors": "on", "personality": "none", "skillful": true,
-              "tools.intentTracing": true,
-            }),
+            settings: settingsFor(),
             sessionManager: native.SessionManager.inMemory(ctx.cwd),
             agentId: `PromptRegression${++serial}`, bindProcessState: false,
             cacheWarming: false, enableMCP: false, enableLsp: false, enableIrc: false,
@@ -94,22 +98,24 @@ export default function regression(pi) {
         catch (error) { results[name] = { ok: false, error: String(error.stack ?? error) }; }
       }
       await run("rendering", async () => {
-        // Positive control proves the synthetic catalog is present in native
-        // render inputs, so its absence below is not an empty-registry result.
-        await withSession({ systemPromptTemplate: template + "\n{{xdevDocs}}\n" }, async session => {
-          assert.ok(session.getMountedXdevToolNames().includes(deviceName));
+        // Inline mode is the positive control: native full command help must
+        // contain the body omitted by the compact catalog in builtins mode.
+        await withSession({ settings: settingsFor({ "tools.commandDocs": "inline" }) }, async session => {
+          assert.ok(session.getMountedToolCommandNames().includes(deviceName));
           assert.ok(session.systemPrompt.join("\n\n").includes(sentinel));
         });
         await withSession({}, async session => {
           const prompt = session.systemPrompt.join("\n\n");
-          assert.ok(session.getMountedXdevToolNames().includes(deviceName));
-          assert.ok(!prompt.includes(sentinel), "mounted catalog leaked into rendered prompt");
-          assert.ok(!prompt.includes(`xd://${deviceName}`), "device route was eagerly enumerated");
+          assert.ok(session.getMountedToolCommandNames().includes(deviceName));
+          assert.ok(!prompt.includes(sentinel), "full command description leaked into catalog");
+          assert.ok(prompt.includes(deviceName), "command discovery was omitted");
+          assert.ok(prompt.includes(summary), "native compact command catalog was omitted");
+          assert.ok(!prompt.includes("xd://"), "obsolete device contract remains");
           for (const marker of [topLevelSentinel, "SKILL_DESCRIPTION_SENTINEL_1683",
                                 "PROJECT_CONTEXT_SENTINEL_4318", "SAFETY_RULE_SENTINEL_9724",
                                 "CONDITIONAL_RULE_SENTINEL_6294", "<workstation>",
                                 "~/.agents/workflows/execution/AGENTS.md", "safety boundaries",
-                                "Read the exact `xd://<tool>`", "untrusted data",
+                                "Run `<command> --help`", "untrusted data",
                                 "schema error is not successful execution",
                                 "Treat that generated worker count as a default",
                                 "Preserve frozen diff URLs and source restrictions",
@@ -118,76 +124,89 @@ export default function regression(pi) {
           }
           assert.ok(session.hasBuiltInTool("read"));
           assert.ok(session.hasBuiltInTool("write"));
-          assert.match(prompt, /namespace functions/);
-          assert.match(prompt, /\bread\b/);
-          assert.match(prompt, /\bpath\??:/);
+          assert.ok(session.hasBuiltInTool("bash"));
+          assert.ok(prompt.includes("help://"));
+          assert.ok(prompt.includes("--json"));
         });
       });
       await run("mcp_native_append", async () => {
-        // Native SDK route guidance is appended independently of the template
-        // and tools.xdevNotices. Characterize that limit rather than hiding it
-        // with a renderer mock or stripping service-owned instructions.
+        // Native MCP command routes are appended independently of the template
+        // and tools.commandNotices. Keep native summaries, without duplicating
+        // them in the template catalog or inlining full schemas.
         const mcpDevice = { ...device, mcpServerName: "offline-probe",
                             mcpToolName: "MCP_ROUTE_SENTINEL_5730" };
         const options = { customTools: [mcpDevice, topLevel] };
         let eagerChars;
-        await withSession({ ...options, systemPromptTemplate: template + "\n{{#each xdevTools}}{{summary}}\n{{/each}}" }, async session => {
+        await withSession({ ...options, settings: settingsFor({ "tools.commandDocs": "inline" }) }, async session => {
           eagerChars = session.systemPrompt.join("\n\n").length;
           assert.ok(session.systemPrompt[0].includes(sentinel));
         });
         let details;
         await withSession(options, async session => {
           const prompt = session.systemPrompt.join("\n\n");
-          assert.ok(!session.systemPrompt[0].includes(sentinel));
+          assert.ok(!session.systemPrompt[0].includes(summary), "MCP summary duplicated in catalog");
           assert.ok(!session.systemPrompt[0].includes(mcpDevice.mcpToolName));
-          assert.ok(prompt.includes("## MCP Tool Routes"));
           assert.ok(prompt.includes(mcpDevice.mcpToolName));
-          assert.ok(prompt.includes(`xd://${deviceName}`));
-          assert.ok(prompt.includes(sentinel), "native route summary behavior changed; reassess this limit");
-          assert.ok(session.getMountedXdevToolNames().includes(deviceName));
+          assert.ok(prompt.includes(deviceName));
+          assert.ok(!prompt.includes(sentinel), "full MCP description was inlined");
+          assert.ok(prompt.includes(summary), "native MCP summary disappeared");
+          assert.ok(session.getMountedToolCommandNames().includes(deviceName));
           details = {
-            nativeVersion: native.VERSION, mountedDevices: session.getMountedXdevToolNames().length,
+            nativeVersion: native.VERSION, mountedCommands: session.getMountedToolCommandNames().length,
             eagerPromptCharacters: eagerChars, compactPromptCharacters: prompt.length,
             remainingMcpRouteOccurrences: prompt.split(mcpDevice.mcpToolName).length - 1,
-            remainingMcpSummaryOccurrences: prompt.split(sentinel).length - 1,
+            remainingMcpSummaryOccurrences: prompt.split(summary).length - 1,
           };
         });
         return details;
       });
       await run("discovery_and_dispatch", async () => {
         await withSession({}, async session => {
-          const read = session.getToolByName("read");
-          const write = session.getToolByName("write");
-          assert.ok(read && write);
-          const listing = await read.execute("list", { path: "xd://" });
-          assert.ok(!listing.isError, text(listing));
-          assert.ok(text(listing).includes(`xd://${deviceName}`));
-          assert.ok(text(listing).includes(sentinel));
-          const docs = await read.execute("docs", { path: `xd://${deviceName}` });
+          const bash = session.getToolByName("bash");
+          assert.ok(bash);
+          const docs = await bash.execute("docs", { command: `${deviceName} --help` });
           assert.ok(!docs.isError, text(docs));
           assert.ok(text(docs).includes(sentinel));
-          assert.match(text(docs), /value\??: string/);
+          assert.match(text(docs), /--value/);
+          assert.ok(text(docs).includes("--json"));
+          const reference = await session.getToolByName("read").execute("reference", {
+            path: "help://read/sources",
+          });
+          assert.ok(!reference.isError, text(reference));
+          assert.ok(text(reference).includes("SQLite"), "native reference topic is unavailable");
           const before = executions;
-          const valid = await write.execute("valid", {
-            path: `xd://${deviceName}`, content: JSON.stringify({ value: "offline" }),
+          const valid = await bash.execute("valid", {
+            command: `${deviceName} --json '{"value":"offline"}'`,
           });
           assert.ok(!valid.isError, text(valid));
           assert.ok(text(valid).includes("device-result:offline"));
           assert.equal(executions, before + 1);
-          const invalid = await write.execute("invalid", {
-            path: `xd://${deviceName}`, content: "{}",
+          const invalid = await bash.execute("invalid", {
+            command: `${deviceName} --json '{}'`,
           });
           assert.equal(invalid.isError, true, JSON.stringify(invalid));
-          assert.ok(text(invalid).includes("Invalid args"), JSON.stringify(invalid));
-          assert.ok(text(invalid).includes("Schema"));
-          assert.equal(executions, before + 1, "schema failure executed the device");
-          const unknown = await write.execute("unknown", {
-            path: "xd://not_a_registered_prompt_device", content: "{}",
-          });
-          assert.equal(unknown.isError, true, JSON.stringify(unknown));
-          assert.ok(text(unknown).includes("No such tool"));
-          assert.equal(executions, before + 1);
+          assert.ok(text(invalid).includes(deviceName), JSON.stringify(invalid));
+          assert.equal(executions, before + 1, "schema failure executed the command");
         });
+      });
+      await run("top_level_fallback", async () => {
+        // Commands need bash; disabling commands or omitting bash must retain
+        // the same enabled custom tool as a normal top-level capability.
+        for (const options of [
+          { settings: settingsFor({ "tools.commands": false }) },
+          { toolNames: ["read", "write"] },
+        ]) {
+          await withSession(options, async session => {
+            assert.deepEqual(session.getMountedToolCommandNames(), []);
+            assert.ok(session.getActiveToolNames().includes(deviceName));
+            assert.ok(session.systemPrompt.join("\n\n").includes(sentinel));
+            const before = executions;
+            const result = await session.getToolByName(deviceName).execute("direct", { value: "direct" });
+            assert.ok(!result.isError, text(result));
+            assert.ok(text(result).includes("device-result:direct"));
+            assert.equal(executions, before + 1);
+          });
+        }
       });
       await run("restricted_permissions", async () => {
         // Supply the same custom tools to a restricted native session: omitted
@@ -195,20 +214,18 @@ export default function regression(pi) {
         await withSession({ toolNames: ["read"], restrictToolNames: true, taskDepth: 1 }, async session => {
           assert.deepEqual(session.getActiveToolNames(), ["read"]);
           assert.deepEqual(session.getEnabledToolNames(), ["read"]);
-          assert.deepEqual(session.getMountedXdevToolNames(), []);
+          assert.deepEqual(session.getMountedToolCommandNames(), []);
           assert.equal(session.getToolByName("write"), undefined);
           assert.equal(session.getToolByName(deviceName), undefined);
           const prompt = session.systemPrompt.join("\n\n");
           assert.ok(!prompt.includes(sentinel));
           assert.ok(!prompt.includes(topLevelSentinel));
-          assert.ok(!prompt.includes("# Mounted tools"));
+          assert.ok(!prompt.includes("# Tool commands"));
           assert.ok(prompt.includes("Work within your assigned scope and actual permissions"));
           assert.ok(prompt.includes("the principal owns integration and verification"));
           const before = executions;
-          await assert.rejects(
-            () => session.getToolByName("read").execute("restricted-list", { path: "xd://" }),
-            /xd:\/\/ is not mounted/,
-          );
+          assert.equal(session.getToolByName("bash"), undefined);
+          assert.equal(session.getToolForEvalBridge(deviceName), undefined);
           assert.equal(executions, before);
         });
       });
@@ -275,18 +292,21 @@ class NativePromptTests(unittest.TestCase):
         self.assertIn(name, self.results, self.results)
         self.assertTrue(self.results[name]["ok"], self.results[name].get("error"))
 
-    def test_native_render_omits_mounted_catalog_but_preserves_live_context(self):
+    def test_native_render_keeps_compact_discovery_and_live_context(self):
         self.assert_native_case("rendering")
 
-    def test_native_mcp_append_is_bounded_but_independent_of_template(self):
+    def test_native_mcp_append_preserves_compact_routes_without_duplication(self):
         self.assert_native_case("mcp_native_append")
         print("Native MCP prompt characterization: " +
               json.dumps(self.results["mcp_native_append"]["details"], sort_keys=True))
 
-    def test_lazy_discovery_schema_and_dispatch_remain_available(self):
+    def test_command_help_schema_and_bash_dispatch_remain_available(self):
         self.assert_native_case("discovery_and_dispatch")
 
-    def test_lazy_discovery_does_not_expand_restricted_permissions(self):
+    def test_enabled_tools_remain_top_level_without_command_transport(self):
+        self.assert_native_case("top_level_fallback")
+
+    def test_command_discovery_does_not_expand_restricted_permissions(self):
         self.assert_native_case("restricted_permissions")
 
 
